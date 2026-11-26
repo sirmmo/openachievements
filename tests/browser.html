@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>openachievements browser test</title>
+<body>
+<script>
+  // A fake Wavedash SDK: it already holds 30 kills from another device, and drops writes until
+  // its stats have loaded, like the real one.
+  const store = { stats: { monsters_defeated: 30 }, ach: {}, loaded: false, stored: 0 };
+  window.Wavedash = Promise.resolve({
+    requestStats: () => new Promise((r) => setTimeout(() => { store.loaded = true; r({ success: true }); }, 50)),
+    getStat: (id) => (store.loaded ? store.stats[id] || 0 : 0),
+    getAchievement: (id) => store.loaded && !!store.ach[id],
+    setStat: (id, v) => store.loaded && ((store.stats[id] = v), true),
+    setAchievement: (id) => store.loaded && ((store.ach[id] = true), true),
+    storeStats: () => { store.stored++; return true; },
+  });
+  localStorage.clear();
+</script>
+<script src="../dist/openachievements.js"></script>
+<script>
+  const log = [];
+  const oa = OpenAchievements.start({ manifest: '../examples/demo/achievements.json', wasm: '../dist/openachievements.wasm' });
+  oa.on('unlock', (v) => log.push(v.id));
+  oa.on('error', (e) => log.push('error: ' + e.message));
+  oa.add('monsters_defeated', 2);     // queued: loading has not finished
+  oa.ready.then(async () => {
+    const checks = [];
+    const ok = (name, cond) => checks.push([name, !!cond]);
+    ok('queued call replayed', oa.view().find((v) => v.id === 'FIRST_MONSTER').unlocked);
+    await oa.sync();
+    ok('platform stats merged up', oa.view().find((v) => v.id === 'HUNTER').unlocked);
+    ok('wavedash got the unlocks', store.ach.FIRST_MONSTER && store.ach.HUNTER);
+    oa.set('deepest_floor', 5);
+    oa.unlock('HIDDEN_DOOR');
+    oa.add('nope', 1);                 // an error, reported, not thrown
+    await oa.sync();
+    ok('wavedash got the stat', store.stats.deepest_floor === 5);
+    ok('stats stored', store.stored >= 1);
+    ok('saved locally', JSON.parse(localStorage.getItem('openachievements:openachievements-demo')).unlocked.HIDDEN_DOOR > 0);
+    ok('toasts shown', document.querySelectorAll('.oa-toast').length >= 2);
+    ok('error reported', log.some((l) => l.startsWith('error: no stat')));
+    oa.showList();
+    ok('list shows all', document.querySelectorAll('.oa-item').length === 4);
+    window.result = { checks, log };
+  });
+</script>

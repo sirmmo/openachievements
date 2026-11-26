@@ -1,0 +1,16 @@
+[package]
+name = "openachievements"
+description = "Achievements and stats for games, written once and reported to Wavedash, Steam, Newgrounds and Game Jolt: the platform-free core"
+keywords = ["achievements", "gamedev", "steam", "newgrounds", "gamejolt"]
+categories = ["game-development"]
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+md5.workspace = true

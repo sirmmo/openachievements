@@ -1,0 +1,17 @@
+[package]
+name = "openachievements-web"
+description = "openachievements in the browser: the core as WebAssembly, driven by JSON messages from openachievements.js"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+openachievements.workspace = true
+serde.workspace = true
+serde_json.workspace = true

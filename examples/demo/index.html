@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openachievements demo</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; background: #0f1115; color: #eee; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+  main { text-align: center; }
+  button { font: inherit; margin: 4px; padding: 8px 14px; border-radius: 8px; border: 0; background: #2d3240; color: #eee; cursor: pointer; }
+  button:hover { background: #3a4152; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dungeon of Examples</h1>
+  <p>Floor <b id="floor">1</b> · monsters defeated <b id="kills">0</b></p>
+  <button id="fight">Defeat a monster</button>
+  <button id="down">Go down a floor</button>
+  <button id="wall">Tap the wall</button>
+  <button id="list">Achievements</button>
+</main>
+<script src="../../dist/openachievements.js"></script>
+<script>
+  const oa = OpenAchievements.start({ manifest: 'achievements.json', wasm: '../../dist/openachievements.wasm' });
+  let floor = 1, kills = 0, taps = 0;
+  const show = () => { document.getElementById('floor').textContent = floor; document.getElementById('kills').textContent = kills; };
+  document.getElementById('fight').onclick = () => { kills++; show(); oa.add('monsters_defeated', 1); };
+  document.getElementById('down').onclick = () => { floor++; show(); oa.set('deepest_floor', floor); };
+  document.getElementById('wall').onclick = () => { if (++taps === 3) oa.unlock('HIDDEN_DOOR'); };
+  document.getElementById('list').onclick = () => oa.showList();
+</script>
+</body>
+</html>

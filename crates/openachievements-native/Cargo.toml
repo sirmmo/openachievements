@@ -1,0 +1,23 @@
+[package]
+name = "openachievements-native"
+description = "openachievements for native games and desktop wrappers: saved progress, Newgrounds and Game Jolt over HTTP, Steam through steamworks"
+keywords = ["achievements", "gamedev", "steam", "newgrounds", "gamejolt"]
+categories = ["game-development"]
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["http"]
+# Newgrounds and Game Jolt.
+http = ["dep:ureq"]
+# Steam, through the Steamworks SDK (the steamworks crate ships its redistributable).
+steam = ["dep:steamworks"]
+
+[dependencies]
+openachievements.workspace = true
+serde_json.workspace = true
+ureq = { version = "2.12", optional = true }
+steamworks = { version = "0.13", optional = true }

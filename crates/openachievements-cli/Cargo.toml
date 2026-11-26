@@ -1,0 +1,16 @@
+[package]
+name = "openachievements-cli"
+description = "Checks an openachievements manifest and turns it into what each platform's portal needs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "openachievements"
+path = "src/main.rs"
+
+[dependencies]
+openachievements.workspace = true
+serde_json.workspace = true

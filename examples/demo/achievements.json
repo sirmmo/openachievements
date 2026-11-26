@@ -1,0 +1,16 @@
+{
+  "game": "openachievements-demo",
+  "stats": [
+    { "id": "monsters_defeated", "name": "Monsters defeated" },
+    { "id": "deepest_floor", "name": "Deepest floor", "kind": "best" }
+  ],
+  "achievements": [
+    { "id": "FIRST_MONSTER", "title": "First Monster", "description": "Defeat a monster.", "stat": "monsters_defeated", "threshold": 1 },
+    { "id": "HUNTER", "title": "Hunter", "description": "Defeat 25 monsters.", "stat": "monsters_defeated", "threshold": 25 },
+    { "id": "DEEP_DIVER", "title": "Deep Diver", "description": "Reach floor 5.", "stat": "deepest_floor", "threshold": 5 },
+    { "id": "HIDDEN_DOOR", "title": "Behind the Wall", "description": "Find the hidden door.", "secret": true }
+  ],
+  "platforms": {
+    "wavedash": {}
+  }
+}
