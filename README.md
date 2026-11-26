@@ -79,13 +79,29 @@ Copy `dist/openachievements.js` and `dist/openachievements.wasm` (built by
 window.openachievements?.add('monsters_defeated', 1);
 window.openachievements?.set('deepest_floor', floor);
 window.openachievements?.unlock('HIDDEN_DOOR');
-window.openachievements?.showList();                 // a panel over the game
-window.openachievements?.on('unlock', (a) => …);     // {id, title, description, icon, …}
+window.openachievements?.toggleList();               // a panel over the game (or showList, hideList)
+window.openachievements?.isListOpen();               // e.g. to pause, or to route a gamepad's B
+window.openachievements?.on('unlock', (a) => …);     // a view, below
+window.openachievements?.on('listclose', () => …);   // also 'listopen', 'ready', 'error'
+window.openachievements?.view();                     // every achievement, as below
 ```
 
+A view is `{id, title, description, secret, icon, unlocked, progress}`: `unlocked` is when (seconds
+since 1970) or `null`, `progress` is `[value, threshold]` for stat achievements or `null`.
+`set` works on `total` stats too, for a count the game keeps itself.
+
+While the list is open the game hears no keys (Esc closes it), so it cannot unpause or move
+underneath. A list asked for while loading opens once loaded.
+
 Options for `start`: `toasts` (`true`, `false`, or unset to show them unless the platform shows
-its own), `platforms` (names to report to; by default every one present), and `unlockedText`,
-`listTitle`, `secretTitle`, `secretText` for translations.
+its own), `toastPosition` (`bottom-right` by default, `bottom-left`, `bottom`, `top-right`,
+`top-left`, `top`), `platforms` (names to report to; by default every one present), and
+`unlockedText`, `listTitle`, `secretTitle`, `secretText` for translations. The panel and toasts
+use `.oa-*` classes whose stylesheet goes first in `<head>`, so a game restyles them with plain
+rules of its own.
+
+The `.wasm` is fetched and instantiated from its bytes, so the server's MIME type does not
+matter.
 
 Which platforms are present is found at start:
 
@@ -96,8 +112,9 @@ Which platforms are present is found at start:
 | Newgrounds | the URL has `ngio_session_id` and the manifest has `newgrounds` | mapped medals |
 | Game Jolt | the URL has `gjapi_username` and `gjapi_token` and the manifest has `gamejolt` | mapped trophies |
 
-Progress is saved in `localStorage` under `openachievements:<game>` and synced at start, after
-an unlock, every minute, and when the page is hidden.
+Progress is saved in `localStorage` under `openachievements:<game>` (at once after an unlock,
+otherwise at most once a second) and synced at start, after an unlock, every minute, and when the
+page is hidden.
 
 ## In a native game
 
@@ -150,8 +167,10 @@ game unlocks them too, which does no harm.
 
 ## Platform notes
 
-* **Wavedash**: stats and achievements load a moment after `requestStats()`. Until then Wavedash
-  reads 0 and drops writes; a dropped write stays pending and goes again on the next sync.
+* **Wavedash**: stats are read only after the game calls `Wavedash.init()` (the script wraps it,
+  so load `openachievements.js` before the game's own scripts; without an init it reads after
+  20 s). They load a moment after `requestStats()`: until then Wavedash reads 0 and drops writes,
+  and a dropped write stays pending and goes again on the next sync.
 * **Steam**: define stats ("Set by: Client") and achievements in Steamworks with the manifest's
   identifiers, then publish them. Each achievement needs two 256 × 256 icons.
 * **Newgrounds**: leave encryption off in API Tools. In a browser game the key would ship in the

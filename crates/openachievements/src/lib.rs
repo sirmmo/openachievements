@@ -146,13 +146,12 @@ pub struct View {
     pub title: String,
     pub description: String,
     pub secret: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Icon path from the manifest; `null` when there is none.
     pub icon: Option<String>,
-    /// When it was unlocked (seconds since 1970); absent while locked.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// When it was unlocked (seconds since 1970); `null` while locked.
     pub unlocked: Option<u64>,
-    /// For stat achievements: the stat's value, capped at the threshold, and the threshold.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// For stat achievements: the stat's value, capped at the threshold, and the threshold;
+    /// `null` for the others.
     pub progress: Option<(f64, f64)>,
 }
 

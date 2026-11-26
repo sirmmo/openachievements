@@ -5,9 +5,13 @@
 <script>
   // A fake Wavedash SDK: it already holds 30 kills from another device, and drops writes until
   // its stats have loaded, like the real one.
-  const store = { stats: { monsters_defeated: 30 }, ach: {}, loaded: false, stored: 0 };
+  const store = { stats: { monsters_defeated: 30 }, ach: {}, loaded: false, stored: 0, inited: false, readBeforeInit: false };
   window.Wavedash = Promise.resolve({
-    requestStats: () => new Promise((r) => setTimeout(() => { store.loaded = true; r({ success: true }); }, 50)),
+    init: () => { store.inited = true; },
+    requestStats: () => {
+      if (!store.inited) store.readBeforeInit = true;
+      return new Promise((r) => setTimeout(() => { store.loaded = true; r({ success: true }); }, 50));
+    },
     getStat: (id) => (store.loaded ? store.stats[id] || 0 : 0),
     getAchievement: (id) => store.loaded && !!store.ach[id],
     setStat: (id, v) => store.loaded && ((store.stats[id] = v), true),
@@ -18,16 +22,36 @@
 </script>
 <script src="../dist/openachievements.js"></script>
 <script>
+  window.onerror = (m) => { window.result = { checks: [['page error: ' + m, false]], log: [] }; };
   const log = [];
   const oa = OpenAchievements.start({ manifest: '../examples/demo/achievements.json', wasm: '../dist/openachievements.wasm' });
   oa.on('unlock', (v) => log.push(v.id));
   oa.on('error', (e) => log.push('error: ' + e.message));
   oa.add('monsters_defeated', 2);     // queued: loading has not finished
-  oa.ready.then(async () => {
+  oa.showList();                      // opens once loaded
+  // The game shows itself (WavedashHook.ready) a little later.
+  setTimeout(() => window.Wavedash.then((s) => s.init()), 300);
+  let gameKeys = 0;
+  window.addEventListener('keydown', () => gameKeys++);
+  const key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  oa.ready.then(async () => { try {
     const checks = [];
     const ok = (name, cond) => checks.push([name, !!cond]);
+    ok('list asked for while loading opens', oa.isListOpen());
+    key('z');
+    ok('keys stay out of the game while the list is open', gameKeys === 0);
+    key('Escape');
+    ok('Esc closes the list', !oa.isListOpen());
+    key('z');
+    ok('keys reach the game again', gameKeys === 1);
+    oa.toggleList(); oa.showList();
+    ok('one panel at a time', document.querySelectorAll('.oa-shade').length === 1);
+    oa.toggleList();
+    ok('toggle closes', !oa.isListOpen());
+    await new Promise((r) => setTimeout(r, 600));
     ok('queued call replayed', oa.view().find((v) => v.id === 'FIRST_MONSTER').unlocked);
     await oa.sync();
+    ok('stats read only after init', store.inited && !store.readBeforeInit);
     ok('platform stats merged up', oa.view().find((v) => v.id === 'HUNTER').unlocked);
     ok('wavedash got the unlocks', store.ach.FIRST_MONSTER && store.ach.HUNTER);
     oa.set('deepest_floor', 5);
@@ -42,5 +66,5 @@
     oa.showList();
     ok('list shows all', document.querySelectorAll('.oa-item').length === 4);
     window.result = { checks, log };
-  });
+  } catch (e) { window.result = { checks: [['threw: ' + e.message, false]], log }; } });
 </script>
