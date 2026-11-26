@@ -1,0 +1,50 @@
+# The documentation site (https://ingmmo.com/openachievements/): the README as a page, the demo
+# running live, the browser files to download and the Rust API. Built by docs/build.mjs.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  # Built and deployed in two jobs, so the deploy always finds the uploaded site.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: sh tools/build-web.sh
+      - run: cargo doc --no-deps -p openachievements -p openachievements-native
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && node build.mjs
+        working-directory: docs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

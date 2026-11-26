@@ -1,4 +1,4 @@
-//! Newgrounds medals, through the Newgrounds.io gateway (https://www.newgrounds.io/help/).
+//! Newgrounds medals, through the Newgrounds.io gateway (<https://www.newgrounds.io/help/>).
 //!
 //! On newgrounds.com a game runs in an iframe whose URL carries `ngio_session_id`; [`read`]
 //! checks that session and loads the medals, [`unlock`] unlocks one. Leave encryption off in

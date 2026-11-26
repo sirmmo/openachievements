@@ -1,4 +1,4 @@
-//! Game Jolt trophies, through the Game API v1.2 (https://gamejolt.com/game-api/doc).
+//! Game Jolt trophies, through the Game API v1.2 (<https://gamejolt.com/game-api/doc>).
 //!
 //! On gamejolt.com a game's URL carries the player as `gjapi_username` and `gjapi_token`. Every
 //! request is signed: `signature` is the MD5 of the whole URL followed by the game's private key.

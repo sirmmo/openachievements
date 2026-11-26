@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openachievements</title>
+<meta name="description" content="Achievements and stats for games, written once and reported wherever the game runs: Wavedash, Steam, Newgrounds, Game Jolt, or saved locally.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3l3.9 8 8.6 1.2-6.3 6 1.5 8.6L16 22.7l-7.7 4.1 1.5-8.6-6.3-6L12.1 11z' fill='%23e0a526'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l3.9 8 8.6 1.2-6.3 6 1.5 8.6L16 22.7l-7.7 4.1 1.5-8.6-6.3-6L12.1 11z"/></svg>openachievements</a>
+  <span class="version">{{version}}</span>
+  <nav class="links">
+    <a href="demo/">Demo</a>
+    <a href="api/openachievements/index.html">Rust API</a>
+    <a href="{{repo}}">GitHub</a>
+  </nav>
+</header>
+
+<div class="layout">
+  <aside class="toc" aria-label="Contents">
+    <details open>
+      <summary>Contents</summary>
+      <a class="d2" href="#try-it">Try it</a>
+      {{nav}}
+    </details>
+  </aside>
+
+  <main>
+    <section class="hero">
+      <h1>Achievements written once, reported everywhere</h1>
+      {{intro}}
+      <div class="get">
+        <a class="button primary" href="openachievements.js" download>openachievements.js</a>
+        <a class="button primary" href="openachievements.wasm" download>openachievements.wasm</a>
+        <span class="muted">the two browser files, built from <code>main</code></span>
+      </div>
+    </section>
+
+    <h2 id="try-it"><a class="anchor" href="#try-it" aria-hidden="true">#</a>Try it</h2>
+    <p>A tiny game with four achievements, one of them secret. Defeat a monster, go down a floor,
+      tap the wall three times; your progress stays in this browser. <a href="demo/">Open it on its own</a>.</p>
+    <div class="demo"><iframe src="demo/" title="openachievements demo" loading="lazy"></iframe></div>
+
+    {{content}}
+
+    <footer>
+      <a href="{{repo}}">sirmmo/openachievements</a> · MIT or Apache-2.0 ·
+      this page is the <a href="{{repo}}/blob/main/README.md">README</a>, built by <code>docs/build.mjs</code>
+    </footer>
+  </main>
+</div>
+
+<script>
+  // Mark the section being read in the sidebar; on a phone, close the contents after a jump.
+  const links = [...document.querySelectorAll('.toc a')];
+  const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) {
+      links.forEach((a) => a.classList.toggle('here', a === byId.get(e.target.id)));
+    }
+  }, { rootMargin: '0px 0px -75% 0px' });
+  document.querySelectorAll('main h2[id], main h3[id]').forEach((h) => seen.observe(h));
+  const toc = document.querySelector('.toc details');
+  const narrow = matchMedia('(max-width: 900px)');
+  if (narrow.matches) toc.open = false;
+  toc.querySelector('summary').addEventListener('click', (e) => { if (!narrow.matches) e.preventDefault(); });
+  links.forEach((a) => a.addEventListener('click', () => { if (narrow.matches) toc.open = false; }));
+</script>
+</body>
+</html>

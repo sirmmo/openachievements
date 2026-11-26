@@ -8,6 +8,8 @@ The game reports what happened (`add('monsters_defeated', 1)`, `set('deepest_flo
 and works out what each platform still has to be told. Thin hosts do the talking: a browser
 script for web games, a Rust crate for native games and desktop wrappers.
 
+Documentation, a live demo and the browser files: <https://ingmmo.com/openachievements/>.
+
 ```
 game ── add / set / unlock
           │
@@ -190,6 +192,7 @@ game unlocks them too, which does no harm.
 | `web/openachievements.js` | the browser host |
 | `examples/demo` | a small page to try it (`sh tools/build-web.sh`, then serve the repo root) |
 | `tests/browser.html` | the browser host against a fake Wavedash SDK |
+| `docs` | the documentation site, built from this README (`node build.mjs`, deployed by `pages.yml`) |
 
 ```sh
 cargo test --workspace
