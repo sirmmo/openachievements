@@ -10,7 +10,7 @@
 //! ```
 //!
 //! Requests (`op`): `new` (`manifest`, saved `progress`), `add`, `set`, `unlock`, `progress`,
-//! `view`, `merge`, `pending`, `done`, and for the HTTP platforms `ng_read`, `ng_parse_read`,
+//! `view`, `merge`, `pending`, `done`, `forget`, and for the HTTP platforms `ng_read`, `ng_parse_read`,
 //! `ng_unlock`, `ng_parse_unlock`, `gj_read`, `gj_parse_read`, `gj_unlock`, `gj_parse_unlock`,
 //! and for Badge Collector `bc_award` (`id`, `email_hash`, `evidence`) and `bc_parse_award`
 //! (`status`, `body`).
@@ -121,6 +121,10 @@ pub fn handle(req: &Value) -> Result<Value, String> {
             "pending" => {
                 let p = Platform::parse(str_arg(req, "platform")?).ok_or("unknown platform")?;
                 serde_json::to_value(t.pending(p, str_arg(req, "account")?)).map_err(|e| e.to_string())?
+            }
+            "forget" => {
+                t.forget(str_arg(req, "account")?);
+                json!({})
             }
             "done" => {
                 let op: Op = from(&req["done"], "done")?;

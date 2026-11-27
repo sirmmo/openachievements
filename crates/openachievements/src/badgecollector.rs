@@ -247,6 +247,10 @@ mod tests {
         // Merging again (the next sync) keeps what was sent.
         t.merge(&account, &Remote::default(), 4);
         assert_eq!(t.pending(Platform::BadgeCollector, &account).len(), 1);
+        // Stopping forgets the account (and so the hash) entirely.
+        t.forget(&account);
+        assert!(!t.progress().synced.contains_key(&account));
+        assert!(t.pending(Platform::BadgeCollector, &account).is_empty());
     }
 
     #[test]

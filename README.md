@@ -135,7 +135,8 @@ then on every unlocked achievement, those earned before included, is sent once t
 `POST /award` with `{client_id, badge_id, email_hash, evidence}` (the evidence is the game's page,
 without its query). Badge Collector rebuilds its site after each award, so a badge shows on the
 wall a few minutes later; the panel links to the wall (`https://badgecollector.org/m/<hash>/`)
-and offers "Stop collecting", which forgets the hash. Badges already pinned stay pinned.
+and offers "Stop collecting", which forgets the hash and the record of what was sent for it.
+Badges already pinned stay pinned (opting in again sends them again, as duplicates).
 
 The relay is write-only, so nothing is read back: what was sent is remembered with the rest of
 the progress, a duplicate (or a 409) counts as sent, and a failure goes again on the next sync

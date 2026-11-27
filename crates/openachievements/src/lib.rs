@@ -365,6 +365,12 @@ impl Tracker {
         }
     }
 
+    /// Forgets what `account` was told and that it was read (e.g. a player who stopped reporting
+    /// there): nothing is pending for it until it is read again, and then everything is.
+    pub fn forget(&mut self, account: &str) {
+        self.progress.synced.remove(account);
+    }
+
     /// Records that `account` took `op`.
     pub fn done(&mut self, account: &str, op: &Op) {
         let s = self.progress.synced.entry(account.to_string()).or_default();

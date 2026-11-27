@@ -88,7 +88,7 @@
     const stop = [...document.querySelectorAll('.oa-bc button')].find((b) => /Stop/.test(b.textContent));
     stop.click();
     ok('stopping forgets the hash', localStorage.getItem('openachievements:bc-demo:badgecollector') === null
-      && oa.badgeCollectorWall() === null);
+      && !JSON.stringify(localStorage).includes(expected) && oa.badgeCollectorWall() === null);
     ok('the offer comes back', /Collect these/.test(document.querySelector('.oa-bc button').textContent));
     const n = relay.calls.length;
     oa.add('monsters_defeated', 1);

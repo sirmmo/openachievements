@@ -205,11 +205,14 @@
       read: function () { return { stats: {}, unlocked: [] }; },
       // Each award on its own: one refused badge (not on Badge Collector yet) does not hold up the
       // others; the failures come back as one error at the end, and go again next sync.
+      stopped: false,
       writeAll: function (ops, done) {
+        var self = this;
         var failed = [];
         return ops.reduce(function (p, op) {
           return p.then(function () {
-            if (op.op !== 'unlock') return;
+            // The player stopped collecting meanwhile: send nothing more, record nothing.
+            if (op.op !== 'unlock' || self.stopped) return;
             var req = core.call({ op: 'bc_award', id: op.id, email_hash: emailHash, evidence: evidence });
             return withTimeout(fetch(req.url, {
               method: req.method,
@@ -218,7 +221,7 @@
             }).then(function (r) {
               return r.text().then(function (body) {
                 core.call({ op: 'bc_parse_award', status: r.status, body: body });
-                done(op);
+                if (!self.stopped) done(op);
               });
             }), 'badgecollector').catch(function (e) {
               failed.push(op.id + ': ' + (e && e.message ? e.message : e));
@@ -274,13 +277,13 @@
     '.oa-bar{height:5px;border-radius:3px;background:#2a2d36;margin-top:5px;overflow:hidden}',
     '.oa-bar i{display:block;height:100%;background:#d9a43a}',
     '.oa-count{color:#c9c4b8}',
-    '.oa-bc{margin:4px 0 10px;padding:12px;border-radius:10px;background:#1f2229;border:1px solid #2a2d36}',
-    '.oa-bc p{margin:0 0 8px;color:#c9c4b8;font-size:13px}',
-    '.oa-bc p.oa-bc-state{color:#f4f1e8;font-size:14px}',
+    '.oa-bc{margin:4px 0 10px;padding:12px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}',
+    '.oa-bc p{margin:0 0 8px;opacity:.8;font-size:13px}',
+    '.oa-bc p.oa-bc-state{opacity:1;font-size:14px}',
     '.oa-bc form{display:flex;flex-wrap:wrap;gap:8px}',
-    '.oa-bc input{flex:1 1 200px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid #3a3e4a;background:#121419;color:#f4f1e8;font:inherit}',
+    '.oa-bc input{flex:1 1 200px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid #3a3e4a;background:rgba(0,0,0,.3);color:inherit;font:inherit}',
     '.oa-bc button{padding:8px 12px;border-radius:8px;border:0;background:#d9a43a;color:#20160a;font:inherit;font-weight:700;cursor:pointer}',
-    '.oa-bc button.oa-quiet{background:none;color:#c9c4b8;font-weight:400;text-decoration:underline;padding:8px 4px}',
+    '.oa-bc button.oa-quiet{background:none;color:inherit;opacity:.8;font-weight:400;text-decoration:underline;padding:8px 4px}',
     '.oa-bc a{color:#d9a43a}',
     '.oa-bc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}',
     '.oa-bc-error{color:#ff8a7a}',
@@ -463,10 +466,20 @@
     });
   };
 
-  /** Stops collecting badges and forgets the email's hash (badges already pinned stay pinned). */
+  /**
+   * Stops collecting badges and forgets the email's hash, with the record of what was sent for it
+   * (badges already pinned stay pinned; opting in again sends them again, as duplicates).
+   */
   OpenAchievements.prototype.stopCollectingBadges = function () {
+    var self = this;
     try { window.localStorage.removeItem(this._badgeCollectorKey()); } catch (e) { /* nothing kept */ }
+    this.platforms.forEach(function (p) {
+      if (p.name !== 'badgecollector' || !self.core) return;
+      p.stopped = true;
+      try { self.core.call({ op: 'forget', account: p.account() }); } catch (e) { self._error(e); }
+    });
     this.platforms = this.platforms.filter(function (p) { return p.name !== 'badgecollector'; });
+    this._save(true);
   };
 
   /** How many unlocked achievements reached Badge Collector, and how many wait: {sent, waiting}. */
