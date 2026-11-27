@@ -1,7 +1,8 @@
 # openachievements
 
 Achievements and stats for games, written once and reported wherever the game runs: Wavedash,
-Steam, Newgrounds, Game Jolt, or nowhere at all (the player still gets them, saved locally).
+Steam, Newgrounds, Game Jolt, or nowhere at all (the player still gets them, saved locally). A
+player can also pin them as badges on their own wall at [Badge Collector](https://badgecollector.org).
 
 The game reports what happened (`add('monsters_defeated', 1)`, `set('deepest_floor', 7)`,
 `unlock('HIDDEN_DOOR')`). A Rust core keeps the player's progress, unlocks what a stat earned,
@@ -14,7 +15,7 @@ Documentation, a live demo and the browser files: <https://ingmmo.com/openachiev
 game ── add / set / unlock
           │
    core (Rust): manifest · progress · thresholds · merge · what each platform lacks
-          │                                  Newgrounds and Game Jolt requests built and read here
+          │                                  Newgrounds, Game Jolt, Badge Collector requests built here
    ┌──────┴───────────────┐
  browser host           native host
  openachievements.js    openachievements-native
@@ -23,7 +24,7 @@ game ── add / set / unlock
  localStorage, toasts,  your game, or a Tauri/Electron wrapper
  list panel             around a web game
    │
- Wavedash · Steam bridge · Newgrounds · Game Jolt
+ Wavedash · Steam bridge · Newgrounds · Game Jolt · Badge Collector
 ```
 
 ## Rules that keep progress safe
@@ -54,7 +55,8 @@ game ── add / set / unlock
     "wavedash": { "game_id": "j97…" },
     "steam": { "app_id": 480 },
     "newgrounds": { "app_id": "12345:AbCdEf", "medals": { "FIRST_MONSTER": 81234 } },
-    "gamejolt": { "game_id": 1234, "private_key": "…", "trophies": { "HIDDEN_DOOR": 5678 } }
+    "gamejolt": { "game_id": 1234, "private_key": "…", "trophies": { "HIDDEN_DOOR": 5678 } },
+    "badgecollector": { "client": "my-game", "badges": { "HIDDEN_DOOR": "my-game-behind-the-wall" } }
   }
 }
 ```
@@ -63,6 +65,11 @@ game ── add / set / unlock
   them API names). Newgrounds and Game Jolt assign numeric ids: map them under `platforms`;
   achievements left out are not reported there.
 * `float: true` on a stat for fractional values (Steam keeps FLOAT and INT apart).
+* `badgecollector`: `client` is the game's client id on Badge Collector; `worker` (optional) is
+  the relay, `https://badgecollector-worker.sirmmo.workers.dev` by default; `badges` (optional)
+  maps achievements to badge ids, which are otherwise `<client>-<id lowercased, _ as ->`
+  (`FIRST_MONSTER` → `my-game-first-monster`). Badge ids must match
+  `^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$`; `check` reports those that do not.
 * Leave a platform out and it is not used. Unknown fields are refused, so typos show up.
 
 ## In a web game
@@ -86,6 +93,7 @@ window.openachievements?.isListOpen();               // e.g. to pause, or to rou
 window.openachievements?.on('unlock', (a) => …);     // a view, below
 window.openachievements?.on('listclose', () => …);   // also 'listopen', 'ready', 'error'
 window.openachievements?.view();                     // every achievement, as below
+window.openachievements?.badgeCollectorWall();       // the player's badge wall, or null
 ```
 
 A view is `{id, title, description, secret, icon, unlocked, progress}`: `unlocked` is when (seconds
@@ -98,7 +106,8 @@ underneath. A list asked for while loading opens once loaded.
 Options for `start`: `toasts` (`true`, `false`, or unset to show them unless the platform shows
 its own), `toastPosition` (`bottom-right` by default, `bottom-left`, `bottom`, `top-right`,
 `top-left`, `top`), `platforms` (names to report to; by default every one present), and
-`unlockedText`, `listTitle`, `secretTitle`, `secretText` for translations. The panel and toasts
+`unlockedText`, `listTitle`, `secretTitle`, `secretText`, `badgeOfferText`, `badgeExplainText`,
+`badgeLinkedText` for translations. The panel and toasts
 use `.oa-*` classes whose stylesheet goes first in `<head>`, so a game restyles them with plain
 rules of its own.
 
@@ -113,6 +122,30 @@ Which platforms are present is found at start:
 | Steam | a desktop wrapper exposes `window.openachievementsSteam` (below) | stats and achievements |
 | Newgrounds | the URL has `ngio_session_id` and the manifest has `newgrounds` | mapped medals |
 | Game Jolt | the URL has `gjapi_username` and `gjapi_token` and the manifest has `gamejolt` | mapped trophies |
+| Badge Collector | the manifest has `badgecollector` and the player opted in from the list | achievements, as badges |
+
+### Badges on Badge Collector
+
+[Badge Collector](https://badgecollector.org) gives each player a public wall of badges, keyed by
+a hash of their email. With `badgecollector` in the manifest, the list panel offers "Collect these
+as badges on Badge Collector": the player gives an email, the page hashes it
+(`sha256(lowercase(nfc(email)))`, with SubtleCrypto) and keeps only the hash, in `localStorage`
+under `openachievements:<game>:badgecollector`. The email itself is never stored or sent. From
+then on every unlocked achievement, those earned before included, is sent once to the relay as
+`POST /award` with `{client_id, badge_id, email_hash, evidence}` (the evidence is the game's page,
+without its query). Badge Collector rebuilds its site after each award, so a badge shows on the
+wall a few minutes later; the panel links to the wall (`https://badgecollector.org/m/<hash>/`)
+and offers "Stop collecting", which forgets the hash. Badges already pinned stay pinned.
+
+The relay is write-only, so nothing is read back: what was sent is remembered with the rest of
+the progress, a duplicate (or a 409) counts as sent, and a failure goes again on the next sync
+(a refused badge does not hold up the others). Errors go to `on('error')`, as for every platform.
+
+A browser game cannot keep a key, so it is a *public game client* on Badge Collector: no key, but
+the request must come from an origin the client registered, and each badge must name the client
+in its `issuers`. Badge Collector shows these awards as reported by the game, since anyone could
+send one for an email hash. `openachievements badgecollector` (below) writes the badges, their art
+and the client's YAML for a pull request to Badge Collector.
 
 Progress is saved in `localStorage` under `openachievements:<game>` (at once after an unlock,
 otherwise at most once a second) and synced at start, after an unlock, every minute, and when the
@@ -131,9 +164,20 @@ for id in a.add("monsters_defeated", 1.0)? { show_toast(&a.tracker().view_one(&i
 a.sync(); // off the main loop: it waits on the network
 ```
 
-Features: `http` (default: `NewgroundsBackend`, `GameJoltBackend`, blocking through ureq) and
+Features: `http` (default: `NewgroundsBackend`, `GameJoltBackend`, `BadgeCollectorBackend`,
+blocking through ureq) and
 `steam` (`SteamBackend`, through the steamworks crate, which ships the Steamworks redistributable).
 Any other platform is a `Backend`: `read`, `write`, `flush`.
+
+A desktop game or a server can pin badges as a *keyed* Badge Collector client, with the `bk_*` key
+Badge Collector mailed it, and the player's email hash (`sha256(lowercase(nfc(email)))`, computed
+by the game):
+
+```rust
+use openachievements_native::http::BadgeCollectorBackend;
+
+a.connect(BadgeCollectorBackend::new(BC_API_KEY, email_hash).evidence("https://my.game/"));
+```
 
 ### Steam for a web game
 
@@ -162,7 +206,23 @@ cargo run -p openachievements-cli -- wavedash-icons achievements.json -c wavedas
 cargo run -p openachievements-cli -- steam achievements.json        # Steamworks → Stats & Achievements
 cargo run -p openachievements-cli -- newgrounds achievements.json   # medals to create
 cargo run -p openachievements-cli -- gamejolt achievements.json     # trophies to create
+cargo run -p openachievements-cli -- badgecollector achievements.json --name "My Game" \
+    --homepage https://my.game/ --origin https://my.game --origin https://html-classic.itch.zone \
+    -o ../badgecollector                                         # badges, art and client, for a PR
 ```
+
+`badgecollector` writes, into a Badge Collector checkout (`-o`), or prints:
+
+* `content/badges/<badge id>.md` for each achievement: `issuers: [<client>]`, `repeatable: false`,
+  the title and description (a secret achievement's stays secret), criteria from the achievement
+  and its stat threshold, tags and `created_at` (kept when the file exists; `--date` sets it);
+* `static/img/badges/<badge id>.svg`: a shield in the game's colours (`--hue` picks them, else
+  they come from the client id) with the title's initial, or the achievement's PNG icon embedded,
+  one pip per tier for stat achievements and a star for secret ones;
+* `data/clients/<client>.yaml`: a public game client allowed from each `--origin` (exact, or
+  `https://*.itch.zone` for any subdomain).
+
+`--client` names the client when the manifest has no `badgecollector` (or overrides it).
 
 Wavedash can also unlock stat achievements by itself (the import carries each threshold); the
 game unlocks them too, which does no harm.
@@ -180,18 +240,24 @@ game unlocks them too, which does no harm.
 * **Game Jolt**: the private key signs requests and, in a browser game, ships in the page, as in
   every Game Jolt web game. The v1.2 protocol here follows the published format; check a trophy
   on a real game before relying on it.
+* **Badge Collector**: the client's origins are where the game's page runs, not where it is
+  listed: `https://html-classic.itch.zone` on itch.io (an HTML5 game's iframe), a subdomain of
+  `builds.wavedashcdn.com` on Wavedash (`https://*.builds.wavedashcdn.com`), and your own site.
+  The relay answers with `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy:
+  cross-origin`, which Wavedash's cross-origin isolation needs.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `crates/openachievements` | the core: manifest, `Tracker`, Newgrounds and Game Jolt protocols; no I/O |
+| `crates/openachievements` | the core: manifest, `Tracker`, Newgrounds, Game Jolt and Badge Collector protocols; no I/O |
 | `crates/openachievements-web` | the core as WebAssembly, JSON in and out through three raw exports |
-| `crates/openachievements-native` | file save, `Backend` trait, HTTP and Steam backends |
-| `crates/openachievements-cli` | `openachievements`: check, Wavedash import, checklists |
+| `crates/openachievements-native` | file save, `Backend` trait, HTTP (Newgrounds, Game Jolt, Badge Collector) and Steam backends |
+| `crates/openachievements-cli` | `openachievements`: check, Wavedash import, checklists, Badge Collector files |
 | `web/openachievements.js` | the browser host |
 | `examples/demo` | a small page to try it (`sh tools/build-web.sh`, then serve the repo root) |
 | `tests/browser.html` | the browser host against a fake Wavedash SDK |
+| `tests/badgecollector.html` | the Badge Collector opt-in, backfill, retry and stop against a fake relay |
 | `docs` | the documentation site, built from this README (`node build.mjs`, deployed by `pages.yml`) |
 
 ```sh

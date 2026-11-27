@@ -84,6 +84,8 @@ pub struct Platforms {
     pub newgrounds: Option<Newgrounds>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gamejolt: Option<GameJolt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badgecollector: Option<BadgeCollector>,
 }
 
 /// Wavedash (wavedash.com): stats and achievements use the manifest's identifiers.
@@ -124,6 +126,22 @@ pub struct GameJolt {
     /// Achievement id → trophy id. Achievements left out are not reported to Game Jolt.
     #[serde(default)]
     pub trophies: BTreeMap<String, u64>,
+}
+
+/// Badge Collector (badgecollector.org): each achievement can be pinned as a badge on the
+/// player's wall, once the player opts in with an email (only its hash leaves the device).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct BadgeCollector {
+    /// The game's client id on Badge Collector (`data/clients/<client>.yaml`), e.g. `opendorf`.
+    pub client: String,
+    /// The relay Worker; [`crate::badgecollector::WORKER`] when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker: Option<String>,
+    /// Achievement id → badge id, where the default (`<client>-<id lowercased, _ as ->`) does
+    /// not fit.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub badges: BTreeMap<String, String>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -206,6 +224,21 @@ impl Manifest {
             for k in gj.trophies.keys() {
                 if !ids.contains(k.as_str()) {
                     return bad(format!("gamejolt trophy for unknown achievement {k:?}"));
+                }
+            }
+        }
+        if let Some(bc) = &self.platforms.badgecollector {
+            if !crate::badgecollector::valid_client_id(&bc.client) {
+                return bad(format!(
+                    "badgecollector client {:?}: use 3 to 32 of a-z, 0-9 and -",
+                    bc.client
+                ));
+            }
+            for k in bc.badges.keys() {
+                if !ids.contains(k.as_str()) {
+                    return bad(format!(
+                        "badgecollector badge for unknown achievement {k:?}"
+                    ));
                 }
             }
         }

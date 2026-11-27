@@ -1,6 +1,6 @@
 [package]
 name = "openachievements-native"
-description = "openachievements for native games and desktop wrappers: saved progress, Newgrounds and Game Jolt over HTTP, Steam through steamworks"
+description = "openachievements for native games and desktop wrappers: saved progress, Newgrounds, Game Jolt and Badge Collector over HTTP, Steam through steamworks"
 keywords = ["achievements", "gamedev", "steam", "newgrounds", "gamejolt"]
 categories = ["game-development"]
 version.workspace = true

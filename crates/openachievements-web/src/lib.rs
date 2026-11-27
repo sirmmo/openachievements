@@ -11,13 +11,17 @@
 //!
 //! Requests (`op`): `new` (`manifest`, saved `progress`), `add`, `set`, `unlock`, `progress`,
 //! `view`, `merge`, `pending`, `done`, and for the HTTP platforms `ng_read`, `ng_parse_read`,
-//! `ng_unlock`, `ng_parse_unlock`, `gj_read`, `gj_parse_read`, `gj_unlock`, `gj_parse_unlock`.
+//! `ng_unlock`, `ng_parse_unlock`, `gj_read`, `gj_parse_read`, `gj_unlock`, `gj_parse_unlock`,
+//! and for Badge Collector `bc_award` (`id`, `email_hash`, `evidence`) and `bc_parse_award`
+//! (`status`, `body`).
 //! Calls that can unlock take `now` (seconds since 1970) and answer the new unlocks as `unlocked`.
 //! Answers carry `error` when something went wrong.
 
 use std::cell::RefCell;
 
-use openachievements::{gamejolt, newgrounds, Manifest, Op, Platform, Progress, Remote, Tracker};
+use openachievements::{
+    badgecollector, gamejolt, newgrounds, Manifest, Op, Platform, Progress, Remote, Tracker,
+};
 use serde_json::{json, Value};
 
 thread_local! {
@@ -98,6 +102,7 @@ pub fn handle(req: &Value) -> Result<Value, String> {
         let m = t.manifest().platforms.clone();
         let ng = || m.newgrounds.clone().ok_or("the manifest has no newgrounds platform");
         let gj = || m.gamejolt.clone().ok_or("the manifest has no gamejolt platform");
+        let bc = || m.badgecollector.clone().ok_or("the manifest has no badgecollector platform");
         let unlocked = |v: Vec<String>| json!({ "unlocked": v });
         Ok(match op {
             "add" => unlocked(t.add(str_arg(req, "stat")?, num_arg(req, "by")?, now(req)).map_err(|e| e.to_string())?),
@@ -139,6 +144,19 @@ pub fn handle(req: &Value) -> Result<Value, String> {
             }
             "gj_parse_unlock" => {
                 gamejolt::parse_unlock(str_arg(req, "body")?).map_err(|e| e.to_string())?;
+                json!({})
+            }
+            "bc_award" => json!(badgecollector::award(
+                &bc()?,
+                str_arg(req, "id")?,
+                str_arg(req, "email_hash")?,
+                req["evidence"].as_str(),
+                None,
+            )
+            .map_err(|e| e.to_string())?),
+            "bc_parse_award" => {
+                badgecollector::parse_award(num_arg(req, "status")? as u16, req["body"].as_str().unwrap_or(""))
+                    .map_err(|e| e.to_string())?;
                 json!({})
             }
             other => return Err(format!("unknown op {other:?}")),
@@ -186,6 +204,36 @@ mod tests {
             2
         );
         assert!(handle(&json!({"op": "gj_read", "user": "a", "token": "b"})).is_err());
+        assert!(handle(&json!({"op": "bc_award", "id": "TEN", "email_hash": "0"})).is_err());
+    }
+
+    #[test]
+    fn badge_collector_runs_through_json() {
+        let manifest = json!({
+            "game": "demo",
+            "achievements": [{"id": "FIRST_WIN", "title": "Win", "description": "Win once"}],
+            "platforms": {"badgecollector": {"client": "demo", "worker": "http://127.0.0.1:9"}}
+        });
+        handle(&json!({"op": "new", "manifest": manifest, "progress": null, "now": 1})).unwrap();
+        handle(&json!({"op": "unlock", "id": "FIRST_WIN", "now": 2})).unwrap();
+        let account = format!("badgecollector:{}", "a".repeat(64));
+        handle(&json!({"op": "merge", "account": account, "remote": {}})).unwrap();
+        let ops =
+            handle(&json!({"op": "pending", "platform": "badgecollector", "account": account}))
+                .unwrap();
+        assert_eq!(ops, json!([{"op": "unlock", "id": "FIRST_WIN"}]));
+        let req = handle(
+            &json!({"op": "bc_award", "id": "FIRST_WIN", "email_hash": "a".repeat(64),
+                                 "evidence": "https://ingmmo.com/demo/"}),
+        )
+        .unwrap();
+        assert_eq!(req["url"], "http://127.0.0.1:9/award");
+        assert!(req["body"]
+            .as_str()
+            .unwrap()
+            .contains(r#""badge_id":"demo-first-win""#));
+        assert!(handle(&json!({"op": "bc_parse_award", "status": 409, "body": ""})).is_ok());
+        assert!(handle(&json!({"op": "bc_parse_award", "status": 502, "body": "{}"})).is_err());
     }
 
     #[test]

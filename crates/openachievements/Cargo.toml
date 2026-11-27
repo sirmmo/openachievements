@@ -1,6 +1,6 @@
 [package]
 name = "openachievements"
-description = "Achievements and stats for games, written once and reported to Wavedash, Steam, Newgrounds and Game Jolt: the platform-free core"
+description = "Achievements and stats for games, written once and reported to Wavedash, Steam, Newgrounds, Game Jolt and Badge Collector: the platform-free core"
 keywords = ["achievements", "gamedev", "steam", "newgrounds", "gamejolt"]
 categories = ["game-development"]
 readme = "../../README.md"

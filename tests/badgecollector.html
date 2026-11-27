@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>openachievements Badge Collector test</title>
+<body>
+<script>
+  // A fake relay: it records every request, refuses the first award it is sent (to check the
+  // retry), answers 409 for HUNTER the second time round, and takes the rest.
+  const relay = { calls: [], refuseNext: true };
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (url, init) => {
+    if (!String(url).startsWith('https://relay.test/')) return realFetch(url, init);
+    const body = JSON.parse(init.body);
+    relay.calls.push({ url: String(url), headers: init.headers, body });
+    if (relay.refuseNext) {
+      relay.refuseNext = false;
+      return Promise.resolve(new Response('{"ok":false,"error":"dispatch failed (502)"}', { status: 502 }));
+    }
+    if (body.badge_id === 'demo-hunter') return Promise.resolve(new Response('', { status: 409 }));
+    return Promise.resolve(new Response(JSON.stringify({ ok: true, badge_id: body.badge_id }), { status: 200 }));
+  };
+  localStorage.clear();
+</script>
+<script src="../dist/openachievements.js"></script>
+<script>
+  window.onerror = (m) => { window.result = { checks: [['page error: ' + m, false]], log: [] }; };
+  const log = [];
+  const manifest = {
+    game: 'bc-demo',
+    stats: [{ id: 'monsters_defeated', name: 'Monsters defeated' }],
+    achievements: [
+      { id: 'FIRST_MONSTER', title: 'First Monster', description: 'Defeat a monster.', stat: 'monsters_defeated', threshold: 1 },
+      { id: 'HUNTER', title: 'Hunter', description: 'Defeat 25 monsters.', stat: 'monsters_defeated', threshold: 25 },
+      { id: 'HIDDEN_DOOR', title: 'Behind the Wall', description: 'Find the hidden door.', secret: true },
+    ],
+    platforms: { badgecollector: { client: 'demo', worker: 'https://relay.test/', badges: { HIDDEN_DOOR: 'demo-behind-the-wall' } } },
+  };
+  const oa = OpenAchievements.start({ manifest, wasm: '../dist/openachievements.wasm' });
+  oa.on('error', (e) => log.push('error: ' + e.message));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  oa.ready.then(async () => { try {
+    const checks = [];
+    const ok = (name, cond) => checks.push([name, !!cond]);
+    oa.add('monsters_defeated', 30);   // FIRST_MONSTER and HUNTER, before opting in
+    await oa.sync();
+    ok('nothing sent before opting in', relay.calls.length === 0 && oa.badgeCollectorWall() === null);
+    oa.showList();
+    const offer = document.querySelector('.oa-bc button');
+    ok('the list offers Badge Collector', offer && /Badge Collector/.test(offer.textContent));
+    offer.click();
+    const input = document.querySelector('.oa-bc input[type=email]');
+    ok('an email is asked for', !!input);
+    ok('what happens is explained', /hash/.test(document.querySelector('.oa-bc p').textContent));
+    input.value = 'not an email';
+    document.querySelector('.oa-bc form').requestSubmit();
+    await wait(50);
+    ok('a bad email is refused', document.querySelector('.oa-bc-error') && relay.calls.length === 0);
+    document.querySelector('.oa-bc input').value = '  Player@Example.COM ';
+    document.querySelector('.oa-bc form').requestSubmit();
+    await wait(300);
+    await oa.syncing;                  // the backfill, started by opting in
+    const expected = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('player@example.com'))
+      .then((d) => Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join(''));
+    const stored = JSON.stringify(localStorage);
+    ok('only the hash is stored', localStorage.getItem('openachievements:bc-demo:badgecollector') === expected
+      && !/example\.com/i.test(stored));
+    ok('only the hash is sent', relay.calls.length > 0 && relay.calls.every((c) => c.body.email_hash === expected
+      && !/example\.com/i.test(JSON.stringify(c.body))));
+    ok('awards carry the client and no key', relay.calls.every((c) => c.body.client_id === 'demo' && !c.headers.Authorization));
+    ok('evidence is the page without its query', relay.calls[0].body.evidence === location.origin + location.pathname);
+    const sent = () => relay.calls.map((c) => c.body.badge_id);
+    ok('earlier unlocks are backfilled', sent().includes('demo-first-monster') && sent().includes('demo-hunter'));
+    ok('a failure is reported', log.some((l) => /badgecollector: 1 not sent yet/.test(l)));
+    const before = relay.calls.length;
+    await oa.sync();
+    ok('the failed one goes again, the others do not', relay.calls.length === before + 1
+      && relay.calls[before].body.badge_id === 'demo-first-monster');
+    await oa.sync();
+    ok('a duplicate (409) counts as sent', relay.calls.length === before + 1);
+    oa.unlock('HIDDEN_DOOR');
+    await wait(1700);                  // the sync after an unlock
+    ok('new unlocks are sent, mapped ids used', sent().includes('demo-behind-the-wall'));
+    ok('the wall is linked', oa.badgeCollectorWall() === 'https://badgecollector.org/m/' + expected + '/'
+      && document.querySelector('.oa-bc a').href === oa.badgeCollectorWall());
+    await wait(2100);                  // the panel refreshes its counts
+    ok('the panel counts what was sent', /3 sent/.test(document.querySelector('.oa-bc').textContent));
+    window.panelShot = true;
+    await wait(100);
+    const stop = [...document.querySelectorAll('.oa-bc button')].find((b) => /Stop/.test(b.textContent));
+    stop.click();
+    ok('stopping forgets the hash', localStorage.getItem('openachievements:bc-demo:badgecollector') === null
+      && oa.badgeCollectorWall() === null);
+    ok('the offer comes back', /Collect these/.test(document.querySelector('.oa-bc button').textContent));
+    const n = relay.calls.length;
+    oa.add('monsters_defeated', 1);
+    await oa.sync();
+    ok('nothing sent after stopping', relay.calls.length === n);
+    window.result = { checks, log, calls: relay.calls.length };
+  } catch (e) { window.result = { checks: [['threw: ' + e.message, false]], log }; } });
+</script>

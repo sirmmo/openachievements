@@ -6,8 +6,8 @@
 //! ([`Tracker::pending`]). It does no I/O: a host (the browser's `openachievements.js`, or
 //! `openachievements-native`) saves [`Progress`], talks to the platforms (Wavedash, Steam,
 //! Newgrounds, Game Jolt) and reports back with [`Tracker::merge`] and [`Tracker::done`]. For
-//! the platforms reached over HTTP, [`newgrounds`] and [`gamejolt`] build the requests and read
-//! the answers, so hosts only have to send them.
+//! the platforms reached over HTTP, [`newgrounds`], [`gamejolt`] and [`badgecollector`] build the
+//! requests and read the answers, so hosts only have to send them.
 //!
 //! Progress only moves forward: stats never go down and unlocks are never taken back, so any two
 //! copies (two devices, a device and a platform) merge by keeping the higher value and every
@@ -19,6 +19,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+pub mod badgecollector;
 pub mod gamejolt;
 pub mod http;
 pub mod manifest;
@@ -62,14 +63,17 @@ pub enum Platform {
     Newgrounds,
     #[serde(rename = "gamejolt")]
     GameJolt,
+    #[serde(rename = "badgecollector")]
+    BadgeCollector,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 4] = [
+    pub const ALL: [Platform; 5] = [
         Platform::Wavedash,
         Platform::Steam,
         Platform::Newgrounds,
         Platform::GameJolt,
+        Platform::BadgeCollector,
     ];
 
     pub fn name(self) -> &'static str {
@@ -78,6 +82,7 @@ impl Platform {
             Platform::Steam => "steam",
             Platform::Newgrounds => "newgrounds",
             Platform::GameJolt => "gamejolt",
+            Platform::BadgeCollector => "badgecollector",
         }
     }
 
@@ -85,7 +90,8 @@ impl Platform {
         Platform::ALL.into_iter().find(|p| p.name() == name)
     }
 
-    /// Whether the platform keeps stats (Newgrounds and Game Jolt only keep unlocks).
+    /// Whether the platform keeps stats (Newgrounds, Game Jolt and Badge Collector only keep
+    /// unlocks).
     pub fn has_stats(self) -> bool {
         matches!(self, Platform::Wavedash | Platform::Steam)
     }
@@ -350,6 +356,12 @@ impl Tracker {
             Platform::Wavedash | Platform::Steam => Some(None),
             Platform::Newgrounds => p.newgrounds.as_ref()?.medals.get(id).map(|&k| Some(k)),
             Platform::GameJolt => p.gamejolt.as_ref()?.trophies.get(id).map(|&k| Some(k)),
+            // Reported under its badge id, which the host gets from `badgecollector::award`;
+            // an achievement whose badge id Badge Collector would refuse is left out.
+            Platform::BadgeCollector => {
+                let bc = p.badgecollector.as_ref()?;
+                badgecollector::valid_badge_id(&badgecollector::badge_id(bc, id)).then_some(None)
+            }
         }
     }
 
