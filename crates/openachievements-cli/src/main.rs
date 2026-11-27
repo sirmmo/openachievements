@@ -576,11 +576,12 @@ fn badge_md(
         tags.push("milestone".into());
     }
     format!(
-        "---\nid: {id}\nname: {}\ndescription: {}\nimage: /img/badges/{id}.svg\nissuers: [{client}]\nrepeatable: false\ncriteria: >\n  {}\ntags: [{}]\ncreated_at: {date}\nschema: 1\n---\n\nAn achievement in {game}, pinned here by the game itself: {game} is a public game client, so the award is reported by the game from the player's browser rather than certified by a server.\n",
+        "---\nid: {id}\nname: {}\ndescription: {}\nimage: /img/badges/{id}.svg\nissuers: [{client}]\nrepeatable: false\ncriteria: >\n  {}\ntags: [{}]\ncreated_at: {date}\nschema: 1\n---\n\nOne of the {} achievements of {game}, pinned here by the game when a player who chose to collect them unlocks it.\n",
         yq(&a.title),
         yq(&description),
         criteria,
-        tags.join(", ")
+        tags.join(", "),
+        m.achievements.len()
     )
 }
 
