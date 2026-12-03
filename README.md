@@ -107,7 +107,9 @@ Options for `start`: `toasts` (`true`, `false`, or unset to show them unless the
 its own), `toastPosition` (`bottom-right` by default, `bottom-left`, `bottom`, `top-right`,
 `top-left`, `top`), `platforms` (names to report to; by default every one present), and
 `unlockedText`, `listTitle`, `secretTitle`, `secretText`, `badgeOfferText`, `badgeExplainText`,
-`badgeLinkedText` for translations. The panel and toasts
+`badgeLinkedText` for translations, and `localize(view)`, which returns `{title, description}` in the
+player's language for each achievement (the toasts and the list show them; platforms keep the
+manifest's). The panel and toasts
 use `.oa-*` classes whose stylesheet goes first in `<head>`, so a game restyles them with plain
 rules of its own.
 

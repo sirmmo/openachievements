@@ -628,7 +628,19 @@
   /** Every achievement: {id, title, description, secret, icon, unlocked, progress: [value, threshold]}. */
   OpenAchievements.prototype.view = function () {
     if (!this.core) return [];
-    try { return this.core.call({ op: 'view' }); } catch (e) { this._error(e); return []; }
+    var views;
+    try { views = this.core.call({ op: 'view' }); } catch (e) { this._error(e); return []; }
+    // opts.localize(view) -> {title, description} (either may be missing): the game's own words for
+    // an achievement in the player's language; toasts and the list show them. Platforms keep the
+    // manifest's, as they were registered.
+    var loc = this.opts.localize;
+    if (typeof loc === 'function') views.forEach(function (v) {
+      var t = null;
+      try { t = loc(v); } catch (e) { t = null; }
+      if (t && t.title) v.title = t.title;
+      if (t && t.description) v.description = t.description;
+    });
+    return views;
   };
 
   /** on('unlock' | 'error' | 'ready' | 'listopen' | 'listclose', fn) */
